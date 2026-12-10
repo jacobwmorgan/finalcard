@@ -1,0 +1,12 @@
+{
+    "DisplayName": "Bandage",
+    "Class": "Neutral",
+    "Kind": "Spell",
+    "Cost": 1,
+    "Effects": [
+    {
+        "Kind": "Heal",
+        "Amount": 3
+    }
+    ]
+}

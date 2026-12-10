@@ -1,0 +1,12 @@
+{
+  "DisplayName": "Fire Ball",
+  "Class": "Wizard",
+  "Kind": "Spell",
+  "Cost": 2,
+  "Effects": [
+    {
+      "Kind": "Damage",
+      "Amount": 3
+    }
+  ]
+}

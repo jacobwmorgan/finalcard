@@ -1,0 +1,8 @@
+{
+  "DisplayName": "Knight",
+  "Class": "Fighter",
+  "Kind": "Creature",
+  "Cost": 2,
+  "Attack": 2,
+  "Health": 4
+}

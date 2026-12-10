@@ -1,0 +1,12 @@
+{
+    "DisplayName": "Broadsword",
+    "Class": "Fighter",
+    "Kind": "Spell",
+    "Cost": 2,
+    "Effects": [
+        {
+            "Kind": "Damage",
+            "Amount": 4
+        }
+    ]
+}

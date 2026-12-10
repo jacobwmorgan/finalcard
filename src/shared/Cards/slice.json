@@ -1,0 +1,12 @@
+{
+    "DisplayName": "Slice",
+    "Class": "Rogue",
+    "Kind": "Spell",
+    "Cost": 1,
+    "Effects": [
+    {
+        "Kind": "Damage",
+        "Amount": 2
+    }
+    ]
+}

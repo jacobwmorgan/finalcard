@@ -1,0 +1,8 @@
+{
+    "DisplayName": "Silas the Wise",
+    "Class": "Wizard",
+    "Kind": "Creature",
+    "Cost": 5,
+    "Attack": 4,
+    "Health": 6
+}
