@@ -1,0 +1,9 @@
+{
+    "DisplayName": "Mana Sprite",
+    "Class": "Neutral",
+    "Kind": "Creature",
+    "Cost": 1,
+    "Attack": 1,
+    "Health": 1,
+    "ManaBonus": 1
+}

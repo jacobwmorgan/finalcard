@@ -4,8 +4,9 @@ local CardDB = require(ReplicatedStorage.Shared.CardDB)
 
 local STARTING_LIFE = 20
 local STARTING_HAND = 5
-local MAX_SLOTS = 10
+local MAX_MANA = 10
 local MAX_BOARD = 5
+local MAX_HAND = 7
 
 export type Creature = {
 	uid: number,
@@ -13,7 +14,9 @@ export type Creature = {
 	name: string,
 	attack: number,
 	health: number,
-	canAttack: boolean,
+	tapped: boolean,
+    sick: boolean,
+    manaBonus: number?,
 }
 
 export type Player = {
@@ -21,8 +24,8 @@ export type Player = {
     deck: {string},
     hand: {string},
     board: {Creature},
-    slots: number,
-    maxSlots: number,
+    mana: number,
+    maxMana: number,
 }
 
 export type GameState = {
@@ -35,6 +38,7 @@ export type GameState = {
 }
 
 local Match = {}
+Match.MAX_HAND = MAX_HAND
 
 local function shuffle(list: { string }, rng: Random)
 
@@ -79,8 +83,8 @@ function Match.new(deck1: { string }, deck2: { string }, seed: number?): GameSta
             deck = deck,
             hand = {},
             board = {},
-            slots = 0,
-            maxSlots = 0,
+            mana = 0,
+            maxMana = 0,
         }
     end
 
@@ -101,23 +105,46 @@ function Match.new(deck1: { string }, deck2: { string }, seed: number?): GameSta
 end
 
 function Match.draw(state: GameState, side: number, count: number)
-    local player = state.players[side]
-    for _ = 1, count do
-        if #player.deck > 0 then
-            local cardId = table.remove(player.deck)
-            table.insert(player.hand, cardId)
-        end
-    end
+	local player = state.players[side]
+	for _ = 1, count do
+		local cardId = table.remove(player.deck)
+		if cardId then
+			table.insert(player.hand, cardId)
+		end
+	end
 end
 
 function Match.startTurn(state: GameState)
     local player = state.players[state.active]
-    player.maxSlots = math.min(player.maxSlots + 1, MAX_SLOTS)
-    player.slots = player.maxSlots
+    player.maxMana = math.min(player.maxMana + 1, MAX_MANA)
+    player.mana = player.maxMana
     Match.draw(state, state.active, 1)
     for _, creature in player.board do
-        creature.canAttack = true
+        creature.tapped = false
+        creature.sick = false
     end
+end
+
+function Match.discard(state: GameState, side: number, cardId: string): (boolean, string?)
+    if state.winner then
+        return false, "Game is over"
+    end
+    if side ~= state.active then
+        return false, "It is not this player's turn"
+    end
+
+    local player = state.players[side]
+    if #player.hand <= MAX_HAND then
+        return false, "Hand is not over the limit"
+    end
+
+    local index = table.find(player.hand, cardId)
+    if not index then
+        return false, "Card is not in hand"
+    end
+    table.remove(player.hand, index)
+    table.insert(state.log, `{label(side)} discarded {CardDB.get(cardId).name}`)
+    return true, nil
 end
 
 function Match.endTurn(state: GameState, side: number): (boolean, string?)
@@ -127,6 +154,9 @@ function Match.endTurn(state: GameState, side: number): (boolean, string?)
 	if side ~= state.active then
 		return false, "It is not this player's turn"
 	end
+    if #state.players[side].hand > MAX_HAND then
+        return false, "Discard down to " .. MAX_HAND .. " cards before ending turn"
+    end
 	state.active = 3 - state.active
 	state.turn += 1
 	Match.startTurn(state)
@@ -164,8 +194,8 @@ function Match.playCard(state: GameState, side: number, cardId: string): (boolea
     end
 
     local cost = card.cost or 0
-    if player.slots < cost then
-        return false, "Not enough slots"
+    if player.mana < cost then
+        return false, "Not enough mana"
     end
 
     if #player.board >= MAX_BOARD then
@@ -173,7 +203,7 @@ function Match.playCard(state: GameState, side: number, cardId: string): (boolea
     end
 
     table.remove(player.hand, handIndex)
-    player.slots -= cost
+    player.mana -= cost
 
     local creature: Creature = {
         uid = state.nextUid,
@@ -181,7 +211,9 @@ function Match.playCard(state: GameState, side: number, cardId: string): (boolea
         name = card.name,
         attack = card.attack :: number,
         health = card.health :: number,
-        canAttack = false,
+        tapped = false,
+        sick = not card.haste,
+        manaBonus = card.manaBonus,
     }
 
     state.nextUid += 1
@@ -189,6 +221,51 @@ function Match.playCard(state: GameState, side: number, cardId: string): (boolea
     table.insert(state.log, (label(side)) .. " played " .. creature.name)
 
     return true, nil
+end
+
+function Match.tapForMana(state:Gamestate, side: number, uid: number): (boolean, string?)
+    if state.winner then
+        return false, "Game is over"
+    end
+    if side ~= state.active then
+        return false, "It is not this player's turn"
+    end
+    local player = state.players[side]
+    local creature: Creature? = nil
+    for _, c in player.board do
+        if c.uid == uid then 
+            creature = c
+            break
+        end
+    end
+    if creature == nil then
+        return false, "Creature not found"
+    end
+
+    local bonus = creature.manaBonus
+    if bonus == nil then
+        return false, "This creature can't produce mana"
+    end
+    if creature.sick then 
+        return false, "Creature has summoning sickness"
+    end
+    if creature.tapped then 
+        return false, "Creature is tapped"
+    end
+
+    creature.tapped = true
+    player.mana += bonus
+    table.insert(state.log, `{label(side)} taps {creature.name} for {bonus} mana`)
+    return true, nil
+end
+
+local function hasBlockers(player: Player): boolean
+    for _, creature in player.board do
+        if not creature.tapped then
+            return true
+        end
+    end
+    return false
 end
 
 function Match.attack(state: GameState, side: number, attackerUid: number, targetUid: number?): (boolean, string?)
@@ -214,18 +291,20 @@ function Match.attack(state: GameState, side: number, attackerUid: number, targe
         return false, "Attacker not found"
     end
 
-    if not attacker.canAttack then
-        return false, "Attacker cannot attack"
+    if attacker.sick then 
+        return false, "Creature has summoning sickness"
+    end
+    if attacker.tapped then
+        return false, "Creature is tapped"
     end
 
     if targetUid == nil then
         -- attacking the player
-        if #opponent.board > 0 then
-            return false, "Must clear enemy creatures first"
+        if hasBlockers(opponent) then
+            return false, "Enemy has untapped creatures defending"
         end
-
         opponent.life -= attacker.attack
-        attacker.canAttack = false
+        attacker.tapped = true
         table.insert(state.log, `{label(side)}'s {attacker.name} hits {label(3 - side)} for {attacker.attack}`)
         checkWinner(state)
         return true, nil
@@ -245,7 +324,7 @@ function Match.attack(state: GameState, side: number, attackerUid: number, targe
     -- both creatures deal damage simultaneously
 	target.health -= attacker.attack
 	attacker.health -= target.attack
-	attacker.canAttack = false
+	attacker.tapped = true
 
 	table.insert(state.log, `{label(side)}'s {attacker.name} attacked {label(3 - side)}'s {target.name}`)
 	removeDead(state) -- the only place creatures are removed and "destroyed" is logged

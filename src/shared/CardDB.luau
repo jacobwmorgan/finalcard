@@ -3,14 +3,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 export type Effect = { kind: string, amount: number }
 export type Card = {
-	id: string;
-	name: string;
-	class: string;
-	kind: string;
-	cost: number;
-	attack: number?;
-	health: number?;
-	effects: { Effect };
+	id: string,
+	name: string,
+	class: string,
+	kind: string,
+	cost: number,
+	attack: number?,
+	health: number?,
+	manaBonus: number?,
+	haste: boolean?,
+	effects: { Effect },
 }
 
 local cardsFolder = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Cards")
@@ -44,13 +46,21 @@ local function parse(id: string, raw: any): Card
 		cost = req(id, raw, "Cost", "number"),
 		effects = effects,
 	}
+
+	-- optional fields go AFTER the table exists
 	if card.kind == "Creature" then
 		card.attack = req(id, raw, "Attack", "number")
 		card.health = req(id, raw, "Health", "number")
 	end
+	if raw.ManaBonus ~= nil then
+		card.manaBonus = req(id, raw, "ManaBonus", "number")
+	end
+	if raw.Haste ~= nil then
+		card.haste = req(id, raw, "Haste", "boolean")
+	end
+
 	return card
 end
-
 local CardDB = {}
 local cards: { [string]: Card } = {}
 
